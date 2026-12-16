@@ -1,106 +1,155 @@
-/* Import the Google Font */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap');
-
-body {
-    margin: 0;
-    overflow: hidden;
-    /* Use the new font with a fallback */
-    font-family: 'Poppins', sans-serif;
+@font-face{font-family:Fredoka;src:url('assets/fredoka.woff2') format('woff2');font-weight:300 700;font-display:swap}
+@font-face{font-family:Titan;src:url('assets/titan-one.woff2') format('woff2');font-display:swap}
+:root{
+  --ink:#393567;
+  --white:#fffdf7;
+  --rose:#ff507e;
+  --round:clamp(46px,7.3vmin,66px);
+  --edge:clamp(14px,3.4vmin,34px);
+  --spring:cubic-bezier(.23,1.5,.4,1);
+  color:var(--ink);
+  font:600 16px Fredoka,system-ui,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
 }
-
-#game-canvas {
-    display: block;
-    width: 100vw;
-    height: 100vh;
+*{box-sizing:border-box}
+html,body{overflow:hidden;width:100%;height:100%;margin:0;overscroll-behavior:none}
+body{background:linear-gradient(#52bfff,#8ee6ff 50%,#fffbd8 84%);position:relative}
+[hidden]{display:none!important}
+svg{width:1em;height:1em;flex-shrink:0;display:block;overflow:visible;pointer-events:none}
+#symbols{position:absolute;width:0;height:0}
+#world,#menu,#sparkles{position:absolute;inset:0;width:100%;height:100%}
+#menu,#sparkles,#bar,#steer{pointer-events:none}
+.visually-hidden{width:1px;height:1px;overflow:hidden;clip-path:inset(50%);position:absolute}
+button{
+  pointer-events:auto;touch-action:manipulation;display:flex;justify-content:center;
+  align-items:center;cursor:pointer;font:inherit;border:none;color:inherit;padding:0;
+  border-radius:999px;background:var(--white);
+  transition:translate .15s,scale .17s var(--spring),filter .18s;
 }
-
-#ui-container {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: white;
-    text-shadow: 1px 1px 3px rgba(0,0,0,0.4);
-    pointer-events: none;
+button:focus-visible{outline:4px solid #6c36ca;outline-offset:6px}
+button:active{translate:0 4px;scale:.94}
+@media(hover:hover){button:hover{filter:brightness(1.04);scale:1.06}button:active:hover{scale:.96}}
+.circle,.pill,kbd{box-shadow:0 .07em 0 #fff inset,0 -.11em 0 #d9e6fc inset,0 .12em 0 #5274be59,0 .18em .42em #3381b434}
+.circle{width:var(--round);height:var(--round);font-size:calc(var(--round) * .525);font-weight:700}
+.left svg{transform:scaleX(-1)}
+#bar,#steer{
+  position:absolute;left:max(env(safe-area-inset-left),var(--edge));
+  right:max(env(safe-area-inset-right),var(--edge));
+  display:flex;align-items:center;justify-content:space-between;
 }
-
-#score {
-    position: absolute;
-    top: 20px;
-    font-size: 2.5em;
-    font-weight: bold;
-    width: 100%;
-    text-align: center;
+#bar{top:max(env(safe-area-inset-top),var(--edge))}
+#tools,#stats,#lives,.pill{display:flex;align-items:center;gap:clamp(8px,1.6vmin,16px)}
+#tools{margin-left:auto}
+#help{font-size:calc(var(--round)*.69);padding-bottom:4px}
+.pill{height:var(--round);border-radius:99px;background:var(--white);font-size:calc(var(--round)*.4);padding:0 .95em .12em;gap:.36em}
+.pill svg{font-size:1.36em;margin-left:-.22em}
+#record strong{font-weight:700;color:#6661a4}
+#distance{min-width:4.4em;justify-content:center}
+#lives{position:absolute;left:50%;transform:translateX(-50%);gap:2px;font-size:calc(var(--round)*.7);filter:drop-shadow(0 3px 0 #fff)}
+#lives svg{transition:scale .25s,opacity .25s}
+#lives .lost{opacity:.32;scale:.8;filter:grayscale(1)}
+#steer{bottom:max(env(safe-area-inset-bottom),var(--edge));--round:clamp(58px,10vmin,84px)}
+#steer button{opacity:.86}
+#steer .pressed{translate:0 5px;scale:.9}
+h1{
+  display:flex;align-items:center;justify-content:center;gap:.22em;
+  position:absolute;top:15%;left:50%;transform:translate(-50%,-50%);
+  margin:0;font:normal min(10.1vw,12.9vh) / 1 Titan,sans-serif;
+  letter-spacing:-.027em;text-transform:uppercase;white-space:nowrap;
+  color:var(--white);filter:drop-shadow(0 .052em 0 #342c66) drop-shadow(0 .056em 0 #447dc047);
 }
-
-/* This is the new "Frosted Glass" style for our panels */
-#title-screen, #game-over {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    
-    /* The Glass Effect */
-    background-color: rgba(255, 255, 255, 0.15); /* Semi-transparent white */
-    backdrop-filter: blur(10px); /* This blurs the background! */
-    -webkit-backdrop-filter: blur(10px); /* For Safari compatibility */
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-
-    padding: 40px 60px;
-    border-radius: 15px;
+h1 span{display:flex}
+h1 span:first-child{color:#ffda39}
+h1 i{
+  display:block;position:relative;font-style:normal;
+  transform:translateY(var(--dy)) rotate(var(--r));
+  animation:pop .52s var(--spring) backwards;animation-delay:var(--d);
 }
-
-.title-main {
-    font-size: 4em;
-    font-weight: 700; /* Bold */
-    margin: 0;
+h1 i::before,h1 i::after{position:absolute;inset:0;content:attr(data-letter);z-index:-1}
+h1 i::before{color:#3b306b;-webkit-text-stroke:.115em #3b306b;filter:drop-shadow(0 .047em 0 #3b306b)}
+h1 i::after{color:#b5e1ff;transform:translateY(.044em)}
+h1 span:first-child i::after{color:#ff962c}
+h1 i b{font:inherit;color:transparent;background:linear-gradient(#fff 25%,#fffcee 83%);background-clip:text;-webkit-background-clip:text}
+h1 span:first-child i b{background-image:linear-gradient(#fff68a 8%,#ffdf42 43%,#ffc31b 83%)}
+#sparkles svg{position:absolute;color:white;animation:twinkle 2.8s ease-in-out infinite alternate;filter:drop-shadow(0 1px 3px #fff9)}
+#picker{
+  position:absolute;top:48.5%;left:50%;transform:translate(-50%,-50%);
+  width:min(92vw,91vh);display:flex;justify-content:space-between;
+  --round:clamp(44px,8vmin,70px);animation:pop .5s .32s var(--spring) backwards;
 }
-
-.title-sub {
-    font-size: 1.2em;
-    font-weight: 400; /* Regular */
-    letter-spacing: 4px; /* Spread out the letters */
-    margin: 0;
-    opacity: 0.8;
+#picker button{color:#6556a8}
+.start{
+  display:flex;flex-direction:column;align-items:center;gap:clamp(20px,3.8vh,42px);
+  position:absolute;top:74%;left:50%;transform:translateX(-50%);
+  animation:pop .55s .42s var(--spring) backwards;
 }
-
-#game-over p {
-    font-size: 4em;
-    font-weight: bold;
-    margin: 0;
+.primary{
+  padding:.32em 1.06em .41em .96em;gap:.28em;
+  background:linear-gradient(180deg,#ff789b 0%,#ff517f 47%,#ff4177 100%);
+  font:normal clamp(32px,min(6.4vh,10vw),64px)/1 Titan,sans-serif;color:white;
+  border:.09em solid white;white-space:nowrap;
+  text-shadow:0 .06em 0 #bc225f7a;
+  box-shadow:0 .075em 0 #ffb4c6 inset,0 -.12em 0 #da2e65 inset,0 .05em 0 #b12869,0 .13em 0 #922967,0 .24em .46em #654b9b52;
 }
-
-.controls {
-    font-size: 1em !important;
-    margin-top: 30px !important;
-    color: #eee;
+.primary svg{font-size:.79em;filter:drop-shadow(0 .075em 0 #c62b62aa)}
+#start{animation:breathe 2.15s .99s ease-in-out infinite}
+.hint{display:flex;align-items:center;gap:.33em;font-size:clamp(17px,2.75vmin,28px);white-space:nowrap;text-shadow:0 2px 0 #fff9}
+kbd{display:grid;place-items:center;font:700 1em Fredoka;width:1.65em;height:1.65em;border-radius:.44em;background:white;padding-bottom:.09em}
+kbd:nth-child(even){margin-right:.1em}
+.touch{display:none}
+#feedback{position:absolute;left:50%;top:35%;transform:translateX(-50%);font:normal clamp(26px,5vmin,54px) Titan;text-align:center;pointer-events:none;color:white;text-shadow:0 .07em 0 var(--ink),0 0 .18em #463570;white-space:nowrap}
+dialog{
+  background:#fffaf0;box-shadow:0 8px 0 #e8dcf0,0 20px 50px #37216b59;
+  border:none;border-radius:36px;color:inherit;text-align:center;
+  padding:clamp(20px,4vmin,42px);width:min(92vw,440px);
+  max-height:calc(100dvh - 40px);overflow:auto;touch-action:pan-y;
 }
-
-/* Enhanced Button Styles */
-#start-button, #restart-button {
-    font-size: 1.5em;
-    font-weight: bold;
-    font-family: 'Poppins', sans-serif; /* Ensure button uses the font */
-    margin-top: 30px;
-    padding: 15px 40px;
-    border: none;
-    border-radius: 50px; /* Rounded pill shape */
-    background-color: #e67e22;
-    color: white;
-    cursor: pointer;
-    pointer-events: all;
-    transition: transform 0.2s ease-out, background-color 0.2s ease; /* Smooth transition */
+dialog[open]{animation:pop .38s var(--spring)}
+dialog::backdrop{background:#352b6459;backdrop-filter:blur(5px)}
+h2{font:normal clamp(29px,5vmin,40px)/1.1 Titan;letter-spacing:-.03em;margin:0}
+dialog p{font-size:clamp(18px,2.7vmin,23px);margin:.85em 0;line-height:1.2;font-weight:500}
+dialog button{margin:0 auto}
+#action{font:600 clamp(23px,4.4vmin,32px)/1.15 Fredoka;padding:.52em 1.3em .68em;margin-top:1em;margin-bottom:.48em}
+.secondary{color:#62539b;background:none;font-size:20px;padding:12px 16px 4px}
+#results div,#results span{display:flex;align-items:center;justify-content:center;gap:.42em}
+#results div{font-size:27px;gap:1em}
+#results svg{font-size:1.3em;animation:pop .6s .22s var(--spring) backwards}
+#cheer{color:#ca245d;font-weight:700}
+@keyframes pop{from{opacity:0;scale:.54}to{opacity:1;scale:1}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045) translateY(-2%)}}
+@keyframes twinkle{0%,100%{scale:.52;opacity:.4}45%{scale:1.1;opacity:1}}
+@media(pointer:coarse){
+  .keys{display:none}
+  .touch{display:block}
 }
-
-#start-button:hover, #restart-button:hover {
-    transform: scale(1.05); /* Slightly enlarge on hover */
-    background-color: #f39c12; /* Brighter orange on hover */
+@media(max-aspect-ratio:11/10){
+  h1{font-size:min(15vw,10vh);flex-direction:column;top:22%}
+  h1 span+span{margin-top:-.02em}
+  #picker{top:51%}
+  .start{top:73%}
+  #lives{top:calc(var(--round) + 9px);font-size:32px}
 }
-
-.hidden {
-    display: none !important;
+@media(max-width:480px){
+  .pill{font-size:18px;padding-inline:.8em}
+  .primary{font-size:clamp(32px,10vw,46px)}
+  #picker{width:94vw}
+  .hint{font-size:19px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  :root{--edge:12px;--round:42px}
+  h1{font-size:min(9.4vw,12.5vh);top:16%}
+  .primary{font-size:clamp(22px,7vh,34px)}
+  .start{top:73%;gap:4.1vh}
+  .hint{font-size:clamp(13px,4vh,18px)}
+  #picker{--round:44px}
+  #steer{--round:48px}
+  dialog{padding:18px 26px}
+  dialog p{margin:.5em 0;font-size:17px}
+  #action{margin-top:.62em}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
 }

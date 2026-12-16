@@ -1,41 +1,101 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dragon's Dodge</title>
-    
-    <!-- Link to Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#66cfff">
+  <meta name="description" content="Choose your little dragon, dodge castle towers and catch golden stars on an endless flight through the clouds.">
+  <title>Dragon Dodge</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/titan-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fredoka.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+  <script type="module" src="main.js"></script>
 </head>
-<body>
-    <canvas id="game-canvas"></canvas>
-
-    <div id="ui-container">
-        <div id="score" class="hidden">Score: 0</div>
-        <div id="game-over" class="hidden">
-            <p>Game Over</p>
-            <button id="restart-button">Fly Again</button>
-        </div>
-        <div id="title-screen">
-            <p class="title-main">Dragon's Dodge</p>
-            <p class="title-sub">AN ENDLESS FLIGHT</p>
-            <p class="controls">Use [A] & [D] or [←] & [→] to Steer</p>
-            <button id="start-button">Start Game</button>
-        </div>
+<body data-state="menu">
+  <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="trophy" viewBox="0 0 40 40">
+      <path d="M10 9H4Q4 21 15 21M30 9H36Q36 21 25 21" fill="none" stroke="#f39821" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path fill="#f49c20" d="M17 20H23V29L29 32V36H11V32L17 29Z"/>
+      <path fill="#ffca23" d="M8 5Q8 3 10 3H30Q32 3 32 5L31 14Q30 25 20 26Q10 25 9 14Z"/>
+      <path fill="#ffa621" d="M30 4L32 5L31 14Q30 25 20 26Q13 25 11 20Q26 25 30 4"/>
+      <path d="M13 7L13.6 13" stroke="#fff5aa" stroke-width="3" stroke-linecap="round"/>
+      <rect width="23" height="4" x="8.5" y="33" rx="2" fill="#ffc335"/>
+    </symbol>
+    <symbol id="star" viewBox="0 0 40 40">
+      <path d="M17 5Q20 0 23 5L27 12L35 13Q41 14 36 20L31 25L32 33Q33 39 27 36L20 32L13 36Q7 39 8 33L9 25L4 20Q-1 14 5 13L13 12Z" stroke="#ed941d" stroke-width="2.4" fill="#ffda2e"/>
+      <path d="M19 8L15 15L9 16" fill="none" stroke="#fff8a6" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="heart" viewBox="0 0 40 40">
+      <path d="M20 10C9 -4 -9 13 12 30L20 36L28 30C49 13 31 -4 20 10" fill="#ff527f" stroke="#dd366e" stroke-width="2.5"/>
+      <path d="M9 15Q9 10 14 10" stroke="white" fill="none" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="speaker" viewBox="0 0 32 32">
+      <path fill="currentColor" d="M4 11Q2 11 2 13V19Q2 21 4 21H9L15 26Q18 28 18 25V7Q18 4 15 6L9 11Z"/>
+      <path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" d="M22 11Q26 16 22 21M26 6Q34 16 26 26"/>
+    </symbol>
+    <symbol id="muted" viewBox="0 0 32 32">
+      <path fill="currentColor" d="M4 11Q2 11 2 13V19Q2 21 4 21H9L15 26Q18 28 18 25V7Q18 4 15 6L9 11Z"/>
+      <path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" d="M22 12L29 20M29 12L22 20"/>
+    </symbol>
+    <symbol id="play" viewBox="0 0 32 32"><path fill="currentColor" d="M6 6Q6 0 12 3L28 13Q32 16 28 19L12 29Q6 32 6 26Z"/></symbol>
+    <symbol id="next" viewBox="0 0 32 32"><path stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="6.5" d="M12 6L22 16L12 26" fill="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 32 32"><path stroke="currentColor" stroke-width="7.5" stroke-linecap="round" d="M9 7V25M23 7V25"/></symbol>
+    <symbol id="spark" viewBox="0 0 40 48"><path fill="currentColor" d="M18 3Q20 -2 22 3Q25 20 37 22Q42 24 37 26Q25 28 22 45Q20 50 18 45Q15 28 3 26Q-2 24 3 22Q15 20 18 3"/></symbol>
+  </svg>
+  <canvas id="world" aria-label="Dragon Dodge flying game"></canvas>
+  <main id="menu">
+    <h1 aria-label="Dragon Dodge"><span>Dragon</span> <span>Dodge</span></h1>
+    <div id="sparkles" aria-hidden="true"></div>
+    <div id="picker" role="group" aria-label="Choose your dragon">
+      <button class="circle left" id="prev" aria-label="Previous dragon"><svg><use href="#next"/></svg></button>
+      <span id="selection" class="visually-hidden" aria-live="polite">Green dragon</span>
+      <button class="circle" id="next-dragon" aria-label="Next dragon"><svg><use href="#next"/></svg></button>
     </div>
-
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
-            }
-        }
-    </script>
-    <script type="module" src="main.js"></script>
+    <div class="start">
+      <button class="primary" id="start"><svg><use href="#play"/></svg>Play</button>
+      <div class="hint keys"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer</div>
+      <div class="hint touch">Tap left or right to steer</div>
+    </div>
+  </main>
+  <div id="bar">
+    <div class="pill" id="record"><svg><use href="#trophy"/></svg>Best <strong id="best">0 m</strong></div>
+    <div id="stats" hidden>
+      <div class="pill" id="distance">0 m</div>
+      <div class="pill" id="pickup"><svg><use href="#star"/></svg><span id="stars">0</span></div>
+    </div>
+    <div id="lives" hidden aria-label="3 hearts" role="img">
+      <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
+    </div>
+    <div id="tools">
+      <button class="circle" id="sound" aria-label="Mute sound"><svg><use href="#speaker"/></svg></button>
+      <button class="circle" id="help" aria-label="How to play">?</button>
+      <button class="circle" id="pause-btn" aria-label="Pause game" hidden><svg><use href="#pause"/></svg></button>
+    </div>
+  </div>
+  <div id="steer" hidden>
+    <button class="circle left" aria-label="Steer left"><svg><use href="#next"/></svg></button>
+    <button class="circle" aria-label="Steer right"><svg><use href="#next"/></svg></button>
+  </div>
+  <div id="feedback" role="status"></div>
+  <dialog id="panel" aria-labelledby="heading">
+    <h2 id="heading"></h2>
+    <div id="rules" hidden>
+      <p class="keys">Press ← and → or A and D to steer.</p>
+      <p class="touch">Tap the left or right side to steer.</p>
+      <p>Fly between the towers. Each bump costs a heart.</p>
+      <p>Catch gold stars and see how far you can fly!</p>
+    </div>
+    <div id="results" hidden>
+      <p id="cheer"></p>
+      <div><span><svg><use href="#trophy"/></svg><b id="final-distance"></b></span>
+      <span><svg><use href="#star"/></svg><b id="final-stars"></b></span></div>
+      <p id="final-best"></p>
+    </div>
+    <button class="primary" id="action"></button>
+    <button class="secondary" id="home">Back to menu</button>
+  </dialog>
+  <noscript>Turn on JavaScript to play Dragon Dodge.</noscript>
 </body>
 </html>

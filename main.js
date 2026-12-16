@@ -1,155 +1,273 @@
-import * as THREE from 'three';
+import {createFlight} from "./flight.js";
+import {createCourse} from "./course.js";
+import * as T from 'three';
+import {createDragon} from './dragon.js';
+import {createSky} from './sky.js';
+import {createSound} from './audio.js';
 
-// --- CORE SETUP (No changes here) ---
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87CEEB);
-scene.fog = new THREE.Fog(0x87CEEB, 1, 100);
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(0, 6, 10);
-camera.lookAt(0, 0, 0);
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('game-canvas'), antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
+const $ = id => document.getElementById(id);
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const sound = createSound();
+const read = key => { try { return localStorage.getItem('dd:'+key); } catch { return null; } };
+function save(key, value) { try { localStorage.setItem('dd:'+key, value); } catch {} }
+const clamp = T.MathUtils.clamp, mix = T.MathUtils.lerp;
+let muted = read('mute') === 'true';
+let best = Math.max(0, Number(read('best')) || 0);
+let color = clamp(Number.parseInt(read('color')) || 0,0,3);
+$('best').textContent=best+' m';
 
-// --- LIGHTING (No changes here) ---
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-scene.add(ambientLight);
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-dirLight.position.set(5, 10, 7.5);
-scene.add(dirLight);
-
-// --- GAME OBJECTS (No changes here) ---
-const playerDragon = new THREE.Group();
-const dragonBody = [];
-const dragonHeadMaterial = new THREE.MeshStandardMaterial({ color: 0x27ae60 });
-const dragonBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), dragonHeadMaterial);
-playerDragon.add(head);
-dragonBody.push(head);
-for (let i = 1; i < 7; i++) {
-    const segment = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), dragonBodyMaterial);
-    segment.position.z = i * 0.8;
-    playerDragon.add(segment);
-    dragonBody.push(segment);
+let letter=0;
+for (const word of document.querySelectorAll('h1 span')) {
+  const chars = [...word.textContent];
+  word.replaceChildren(...chars.map((char,i)=>{
+    const el = document.createElement('i');
+    const offset = letter - 5;
+    el.dataset.letter=char;
+    el.style.setProperty('--r',(offset*1.43+Math.sin(letter*4)*2.7)+'deg');
+    el.style.setProperty('--dy',(offset*offset*.011-.086+.022*Math.cos(letter*2.5))+'em');
+    el.style.setProperty('--d',letter++*.034+'s');
+    const face=document.createElement('b');
+    face.textContent=char;
+    el.append(face);
+    return el;
+  }));
 }
-scene.add(playerDragon);
-playerDragon.position.y = 5;
-const buildings = [];
-const buildingMaterial = new THREE.MeshStandardMaterial({ color: 0xbdc3c7 });
-for (let i = 0; i < 50; i++) {
-    const height = Math.random() * 20 + 5;
-    const building = new THREE.Mesh(new THREE.BoxGeometry(4, height, 4), buildingMaterial);
-    building.position.x = (Math.random() - 0.5) * 100;
-    building.position.z = (Math.random() - 0.5) * 200;
-    building.position.y = height / 2;
-    scene.add(building);
-    buildings.push(building);
+for (const [x,y,s] of [[9,36,2],[23,24,3],[35,32,1.5],[60,34,2.4],[79,17,2.8],[91,39,1.8],[27,62,2.7],[39,69,1.8],[70,64,2.2],[74,58,1.2],[20,76,1.7],[88,83,1.7]]) {
+  $('sparkles').insertAdjacentHTML('beforeend','<svg style="left:'+x+'%;top:'+y+'%;font-size:'+s+'vmin;animation-delay:-'+(x%7*.57)+'s"><use href="#spark"/></svg>');
 }
 
-// --- GAME STATE & UI ---
-let isGameRunning = false;
-let score = 0;
-const clock = new THREE.Clock();
-const keyboard = {};
-const scoreElement = document.getElementById('score');
-const gameOverElement = document.getElementById('game-over');
-const titleScreenElement = document.getElementById('title-screen');
-const startButton = document.getElementById('start-button');
-const restartButton = document.getElementById('restart-button');
+const renderer = new T.WebGLRenderer({canvas:$('world'),antialias:true,alpha:true});
+const camera=new T.PerspectiveCamera(46,1,.1,160);
+const scene = new T.Scene();
+scene.fog = new T.FogExp2(0xc9f2ff,.016);
+scene.add(new T.HemisphereLight(0xfffcff,0xffddf3,1.76));
+const sun = new T.DirectionalLight(0xfff1d6,2.05);
+sun.position.set(-5,9,5);
+const rim=new T.DirectionalLight(0xc9faff,1.51);
+rim.position.set(3,5,-6);
+scene.add(sun,rim);
+const dragon=createDragon();
+dragon.setColor(color);
+scene.add(dragon.group);
+const sky=createSky(scene);
+let aspect;
+function fit(){
+  aspect=innerWidth/innerHeight;
+  camera.aspect=aspect;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(3400000/(innerWidth*innerHeight))));
+  renderer.setSize(innerWidth,innerHeight,false);
+}
+fit();
+addEventListener('resize',fit);
 
-// --- NEW: HOMEPAGE ANIMATION ---
-let homepageAnimationId;
-function animateHomepage() {
-    homepageAnimationId = requestAnimationFrame(animateHomepage);
-
-    // Slowly rotate the camera around the dragon
-    const time = clock.getElapsedTime() * 0.2;
-    camera.position.x = Math.sin(time) * 12;
-    camera.position.z = Math.cos(time) * 12;
-    camera.lookAt(playerDragon.position); // Always look at the dragon
-
-    renderer.render(scene, camera);
+const course=createCourse(scene,sky);
+let state='menu', game=createFlight(), time=0, progress=0;
+let bump=0, change=0, held='', repeat=0, last=0, flash;
+const panel=$('panel');
+const directions={ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1};
+const colors=['Green','Blue','Pink','Purple'];
+const animate=(el,frames,duration)=>{
+  if(!motion.matches) return el.animate(frames,{duration,easing:'ease-out'});
+};
+function feedback(text){
+  $('feedback').textContent=text;
+  flash?.cancel();
+  flash=$('feedback').animate(motion.matches?[{opacity:1},{opacity:0}]:[
+    {opacity:0,scale:.5},{opacity:1,scale:1.15,offset:.22},
+    {opacity:1,scale:1,offset:.69},{opacity:0,translate:'0 -38px'}
+  ],{duration:1150,fill:'forwards'});
 }
 
-// --- EVENT LISTENERS ---
-document.addEventListener('keydown', (e) => (keyboard[e.key.toLowerCase()] = true));
-document.addEventListener('keyup', (e) => (keyboard[e.key.toLowerCase()] = false));
+function render() {
+  const fly=T.MathUtils.smootherstep(progress,0,1);
+  const reduced=motion.matches;
+  const t=reduced && fly===0?0:time;
+  const turn=game.target-game.x;
+  sky.update(t,aspect,fly);
+  course.update(game,aspect,t,fly);
+  scene.fog.density=mix(.014,.029,fly);
+  const pose=course.pose(aspect,game.x);
+  const hero=dragon.group;
+  const menuSize=Math.min(1,aspect*1.035);
+  const bob=reduced?0:Math.sin(t*2.67-.55)*.089;
+  const menuY=(aspect>1.1?.04:-.132)+bob;
+  const bounce= Math.sin(bump*Math.PI);
+  hero.scale.setScalar(mix(menuSize,pose.size,fly)*(1-.13*Math.sin(change*Math.PI)));
+  hero.position.set(mix(.15*menuSize,pose.x,fly),mix(menuY,pose.y+.045*Math.sin(t*5),fly)+bounce*.45,mix(-10,pose.z,fly));
+  hero.rotation.set(mix(.092,.205,fly)+bounce*.26,
+    mix(.27+.074*Math.sin(t*.96),Math.PI-.36*turn,fly)+change*.43,
+    mix(Math.cos(t*1.32)*.035,turn*.42,fly)+bounce*.32,'YXZ');
+  dragon.update(t,fly,turn);
+  renderer.render(scene,camera);
+}
 
-startButton.addEventListener('click', () => {
-    // --- NEW: Stop homepage animation and reset camera ---
-    cancelAnimationFrame(homepageAnimationId);
-    camera.position.set(0, 6, 10); // Reset camera for gameplay
-    // ---
+function showState(next){
+  state=next;
+  document.body.dataset.state=state;
+  const title=next==='menu'||next==='rules';
+  $('menu').hidden=$('record').hidden=$('help').hidden=!title;
+  $('stats').hidden=$('lives').hidden=$('pause-btn').hidden=title;
+  $('steer').hidden=next!=='run';
+  held='';
+  if(panel.open) panel.close();
+  if(next==='menu'||next==='run') return;
+  $('rules').hidden=next!=='rules';
+  $('results').hidden=next!=='over';
+  $('home').hidden=next==='rules';
+  $('heading').textContent={rules:'How to play',paused:'Paused',over:'Nice flying!'}[next];
+  $('action').textContent={rules:'Got it!',paused:'Resume',over:'Fly again'}[next];
+  panel.showModal();
+  $('action').focus({preventScroll:true});
+}
+function updateLives(){
+  $('lives').setAttribute('aria-label',game.lives+' hearts');
+  [...$('lives').children].forEach((el,i)=>el.classList.toggle('lost',i>=game.lives));
+}
+function start(){
+  game=createFlight();
+  progress=motion.matches?1:0;
+  change=bump=0;
+  $('stars').textContent='0';
+  $('distance').textContent='0 m';
+  updateLives();
+  showState('run');
+  sound.play('start');
+  document.activeElement.blur();
+}
+function menu(){
+  progress=change=bump=0;
+  game=createFlight();
+  flash?.cancel();
+  $('feedback').textContent='';
+  showState('menu');
+  sound.play('tap');
+}
+function finish(){
+  const meters=Math.floor(game.distance);
+  const record=meters>best;
+  best=Math.max(best,meters);
+  save('best',best);
+  $('best').textContent=best+' m';
+  $('cheer').textContent=record?'New best distance!':'Ready for another flight?';
+  $('final-distance').textContent=meters+' m';
+  $('final-stars').textContent=game.stars;
+  $('final-best').textContent='Best distance  '+best+' m';
+  sound.play(record?'best':'end');
+  showState('over');
+}
+function togglePause(){
+  if(state==='run'){
+    showState('paused');
+    sound.play('pause');
+  }else if(state==='paused'){
+    showState('run');
+    sound.play('resume');
+    document.activeElement.blur();
+  }
+}
+function choose(direction){
+  if(state!=='menu')return;
+  color=(color+direction+4)%4;
+  dragon.setColor(color);
+  $('selection').textContent=colors[color]+' dragon';
+  save('color',color);
+  sound.play('change');
+  change=motion.matches?0:1;
+}
+function audioUI(){
+  sound.setEnabled(!muted);
+  $('sound').setAttribute('aria-label',muted?'Turn on sound':'Mute sound');
+  $('sound').querySelector('use').setAttribute('href',muted?'#muted':'#speaker');
+}
+audioUI();
+$('selection').textContent=colors[color]+' dragon';
+$('sound').onclick=()=>{
+  muted=!muted;
+  audioUI();
+  save('mute',muted);
+  sound.play('tap');
+};
+$('prev').onclick=()=>choose(-1);
+$('next-dragon').onclick=()=>choose(1);
+$('start').onclick=start;
+$('help').onclick=()=>{ sound.play('tap');showState('rules'); };
+$('pause-btn').onclick=togglePause;
+$('action').onclick=()=>state==='rules'?menu():state==='paused'?togglePause():start();
+$('home').onclick=menu;
+panel.oncancel=e=>{
+  e.preventDefault();
+  if(state==='paused') togglePause();
+  else menu();
+};
 
-    isGameRunning = true;
-    titleScreenElement.classList.add('hidden');
-    scoreElement.classList.remove('hidden');
-    animateGame(); // Start the actual game loop
+function steer(dir){
+  game.steer(dir);
+  animate($('steer').children[dir>0?1:0],[{scale:.88},{scale:1}],170);
+}
+for(const [i,button] of [...$('steer').children].entries()){
+  button.onpointerdown=event=>{if(event.button===0)steer(i?1:-1);};
+  button.onclick=event=>{if(event.detail===0)steer(i?1:-1);};
+}
+$('world').onpointerdown=e=>{
+  if(state==='run' && e.button===0)steer(e.clientX<innerWidth/2?-1:1);
+};
+addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
+  const dir=directions[e.code];
+  if(dir && state==='run'){
+    e.preventDefault();steer(dir);held=e.code;repeat=.38;
+  }else if(dir && state==='menu'){
+    e.preventDefault();choose(dir);
+  }else if((e.code==='Escape'||e.code==='KeyP') && state==='run' || e.code==='KeyP' && state==='paused'){
+    e.preventDefault();togglePause();
+  }else if(e.code==='Space'||e.code==='Enter'){
+    if(document.activeElement instanceof HTMLButtonElement)return;
+    if(state==='menu')start();
+    else if(state==='run')togglePause();
+  }
 });
+addEventListener('keyup',e=>{if(held===e.code)held='';});
+const autoPause=()=>{if(state==='run')togglePause();};
+addEventListener('blur',autoPause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause();});
 
-restartButton.addEventListener('click', () => {
-    // Reset camera for gameplay
-    camera.position.set(0, 6, 10);
-    playerDragon.position.set(0, 5, 0);
-    score = 0;
-    scoreElement.textContent = `Score: ${score}`;
-    isGameRunning = true;
-    buildings.forEach(b => {
-        b.position.z = (Math.random() - 0.5) * 200;
-    });
-    gameOverElement.classList.add('hidden');
-    animateGame(); // Start the game loop again
-});
-
-
-// --- RE-NAMED a nimate() to animateGame() ---
-function animateGame() {
-    if (!isGameRunning) return;
-
-    requestAnimationFrame(animateGame);
-    const delta = clock.getDelta();
-    const time = clock.getElapsedTime();
-
-    const moveSpeed = 10 * delta;
-    playerDragon.position.z -= moveSpeed;
-    if (keyboard['a'] || keyboard['arrowleft']) playerDragon.position.x -= moveSpeed;
-    if (keyboard['d'] || keyboard['arrowright']) playerDragon.position.x += moveSpeed;
-
-    dragonBody.forEach((segment, index) => {
-        segment.position.y = Math.sin(time * 5 + index * 0.5) * 0.3;
-    });
-
-    buildings.forEach(building => {
-        if (building.position.z > camera.position.z) {
-            building.position.z -= 200;
-            building.position.x = (Math.random() - 0.5) * 100;
-        }
-    });
-
-    const dragonHeadBox = new THREE.Box3().setFromObject(dragonBody[0]);
-    for (const building of buildings) {
-        const buildingBox = new THREE.Box3().setFromObject(building);
-        if (dragonHeadBox.intersectsBox(buildingBox)) {
-            isGameRunning = false;
-            gameOverElement.classList.remove('hidden');
-        }
+function advance(dt){
+  if(held && (repeat-=dt)<=0){
+    steer(directions[held]);repeat=.3;
+  }
+  const events=game.step(dt);
+  const distance=Math.floor(game.distance)+' m';
+  if($('distance').textContent!==distance)$('distance').textContent=distance;
+  for(const event of events){
+    if(event==='end'){finish();break;}
+    if(event==='star'){
+      $('stars').textContent=game.stars;
+      animate($('pickup'),[{scale:1},{scale:1.24},{scale:1}],290);
+      if(game.stars%10===0)feedback(game.stars+' stars!');
+    }else if(event==='bump'){
+      updateLives();
+      if(!motion.matches)bump=1;
+      if(game.lives)feedback('Oops!');
+    }else if(event==='milestone'){
+      feedback(Math.floor(game.distance/100)*100+' m!');
     }
-
-    score += delta * 10;
-    scoreElement.textContent = `Score: ${Math.floor(score)}`;
-    
-    camera.position.x += (playerDragon.position.x - camera.position.x) * 0.1;
-    camera.position.z = playerDragon.position.z + 10;
-
-    renderer.render(scene, camera);
+    if(game.lives)sound.play(event);
+  }
 }
-
-// --- RESPONSIVENESS (No changes here) ---
-window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-// --- START THE HOMEPAGE ANIMATION ---
-scoreElement.classList.add('hidden'); // Hide score initially
-animateHomepage(); // Start with the homepage loop```
+function tick(ms){
+  const dt=Math.max(0,Math.min((ms-last)/1000,.05));
+  last=ms;
+  if(state==='menu'||state==='run'){
+    time+=dt;
+    bump=Math.max(0,bump-1.7*dt);
+    change=Math.max(0,change-3.2*dt);
+    if(state==='run'){
+      if(progress<1)progress=Math.min(1,progress+dt*1.22);
+      else advance(dt);
+    }
+  }
+  render();
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
