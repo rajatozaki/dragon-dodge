@@ -166,27 +166,15 @@ dialog button{margin:0 auto}
 #word-picture{font-size:2.05em;line-height:1}
 #word-count{align-self:flex-start;font-size:.74em;color:#64558d;white-space:nowrap}
 #word-letters{display:flex;gap:.19em}
-#word-letters span,#tile-choices button{
+#word-letters span{
   display:grid;place-items:center;width:1.15em;height:1.2em;font-size:1.46em;
   border-radius:.23em;background:#efeafa;color:#685a89;
 }
 #word-letters .current{background:#ffe985;color:#412e6b;outline:2px solid #ecaa32}
 #word-letters .collected{background:#bbf3cb;color:#225932}
 #word-instruction{margin-top:.23em}
-#tile-choices{
-  position:absolute;left:50%;transform:translateX(-50%);
-  bottom:max(env(safe-area-inset-bottom),var(--edge));
-  display:flex;gap:clamp(12px,4.2vmin,36px);
-}
-#tile-choices button{
-  width:clamp(54px,11vmin,82px);height:clamp(54px,11vmin,82px);
-  background:#fff9de;color:#493571;box-shadow:0 5px #7853b7;font-size:clamp(30px,6vmin,48px);
-}
-#tile-choices button[aria-pressed="true"]{background:#e3d5ff;outline:3px solid white}
-#word-results{display:flex;flex-wrap:wrap;justify-content:center;gap:.4em;margin-top:.8em;font-size:clamp(22px,5vmin,33px)}
-#word-results span{background:#fff0ba;border-radius:16px;padding:.2em .52em .28em;animation:pop .45s var(--spring) backwards}
-#word-results span:nth-child(2){animation-delay:.1s}
-#word-results span:nth-child(3){animation-delay:.2s}
+#word-clue{font-size:1.28em;line-height:1.25;max-width:min(61vw,360px);overflow-wrap:anywhere}
+#word-instruction{font-weight:700}
 #feedback{max-width:92vw;white-space:normal;width:max-content}
 @media(max-height:530px) and (orientation:landscape){
   .start{top:70%;gap:10px}

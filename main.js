@@ -1,4 +1,4 @@
-import {createWordFlight, wordsPerFlight} from './word-flight.js';
+import {createLessonDeck, createWordFlight} from './word-flight.js';
 import {createFlight} from "./flight.js";
 import {createCourse} from "./course.js";
 import * as T from 'three';
@@ -67,26 +67,31 @@ let state='menu', game=createFlight(), time=0, progress=0;
 let bump=0, change=0, held='', repeat=0, last=0, flash;
 const panel=$('panel');
 let wordMode = false;
-const wordButtons = [...$('tile-choices').children];
+const nextLesson = createLessonDeck();
 
 function updateWordCard() {
-  const {word, picture, letterIndex, completed, rows} = game;
-  $('word-picture').textContent = picture;
-  $('word-count').textContent = Math.min(wordsPerFlight, completed.length + 1) + ' / ' + wordsPerFlight;
-  $('word-letters').replaceChildren(...[...word].map((letter, i) => {
+  const {lesson, answerIndex, completed} = game;
+  $('word-picture').textContent = lesson.picture ?? '';
+  $('word-picture').hidden = !lesson.picture;
+  $('word-count').textContent = '★ ' + completed;
+  $('word-count').setAttribute('aria-label', completed + ' activities completed');
+  $('word-instruction').textContent = lesson.word && answerIndex < lesson.answers.length
+    ? 'Find ' + lesson.answers[answerIndex]
+    : lesson.topic;
+  $('word-clue').textContent = lesson.clue ?? '';
+  $('word-clue').hidden = !lesson.clue;
+  if (lesson.ariaClue) $('word-clue').setAttribute('aria-label', lesson.ariaClue);
+  else $('word-clue').removeAttribute('aria-label');
+  $('lane-options').textContent = game.rows[0]?.tiles
+    .map((tile, i) => ['Left', 'Center', 'Right'][i] + ' ' + tile).join(', ') ?? '';
+  $('word-letters').hidden = !lesson.word;
+  $('word-letters').replaceChildren(...[...(lesson.word ?? '')].map((letter, i) => {
     const slot = document.createElement('span');
     slot.textContent = letter;
-    slot.className = i < letterIndex ? 'collected' : i === letterIndex ? 'current' : '';
+    slot.className = i < answerIndex ? 'collected' : i === answerIndex ? 'current' : '';
     return slot;
   }));
-  $('word-instruction').textContent = letterIndex < word.length
-    ? 'Find ' + word[letterIndex]
-    : 'You spelled ' + word + '!';
-  const tiles = rows[0]?.tiles;
-  $('tile-choices').hidden = !tiles || state !== 'run';
-  if (tiles) wordButtons.forEach((button, i) => { button.textContent = tiles[i]; });
 }
-
 const directions={ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1};
 const colors=['Green','Blue','Pink','Purple'];
 const animate=(el,frames,duration)=>{
@@ -133,7 +138,6 @@ function showState(next){
   $('pause-btn').hidden=title;
   $('steer').hidden=next!=='run' || wordMode;
   $('word-card').hidden=!wordMode || next!=='run';
-  $('tile-choices').hidden=true;
   if (wordMode && next==='run') updateWordCard();
   held='';
   if(panel.open) panel.close();
@@ -141,10 +145,8 @@ function showState(next){
   $('rules').hidden=next!=='rules';
   $('results').hidden=next!=='over';
   $('home').hidden=next==='rules';
-  $('word-results').hidden=next!=='word';
-  const lessonDone = wordMode && game.completed.length === wordsPerFlight;
-  $('heading').textContent={rules:'How to play',paused:'Paused',over:'Nice flying!',word:lessonDone?'Great reading!':'You spelled it!'}[next];
-  $('action').textContent={rules:'Got it!',paused:'Resume',over:'Fly again',word:lessonDone?'Play again':'Next word'}[next];
+  $('heading').textContent={rules:'How to play',paused:'Paused',over:'Nice flying!'}[next];
+  $('action').textContent={rules:'Got it!',paused:'Resume',over:'Fly again'}[next];
   panel.showModal();
   $('action').focus({preventScroll:true});
 }
@@ -154,7 +156,7 @@ function updateLives(){
 }
 function start(learn = true){
   wordMode=learn;
-  game=learn ? createWordFlight() : createFlight();
+  game=learn ? createWordFlight(Math.random, nextLesson) : createFlight();
   progress=motion.matches?1:0;
   change=bump=0;
   $('stars').textContent='0';
@@ -222,21 +224,12 @@ $('prev').onclick=()=>choose(-1);
 $('next-dragon').onclick=()=>choose(1);
 $('start').onclick=()=>start(true);
 $('endless').onclick=()=>start(false);
-wordButtons.forEach((button, i) => {
-  button.onclick = () => {
-    if (state === 'run' && wordMode) game.selectLane(i - 1);
-  };
-});
 $('help').onclick=()=>{ sound.play('tap');showState('rules'); };
 $('pause-btn').onclick=togglePause;
 $('action').onclick=()=>{
   if (state==='rules') menu();
   else if (state==='paused') togglePause();
-  else if (state==='word' && game.completed.length < wordsPerFlight) {
-    game.nextWord();
-    showState('run');
-    sound.play('start');
-  } else start(wordMode);
+  else start(wordMode);
 };
 $('home').onclick=menu;
 panel.oncancel=e=>{
@@ -254,7 +247,11 @@ for(const [i,button] of [...$('steer').children].entries()){
   button.onclick=event=>{if(event.detail===0)steer(i?1:-1);};
 }
 $('world').onpointerdown=e=>{
-  if(state==='run' && e.button===0)steer(e.clientX<innerWidth/2?-1:1);
+  if (state !== 'run' || e.button !== 0) return;
+  if (wordMode) {
+    const lane = course.pickLetterLane(camera, e.clientX, innerWidth);
+    if (lane !== null) game.selectLane(lane);
+  } else steer(e.clientX < innerWidth / 2 ? -1 : 1);
 };
 addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
@@ -305,29 +302,17 @@ function advance(dt){
 }
 function advanceWordFlight(dt) {
   const event = game.step(dt);
-  wordButtons.forEach((button, i) => {
-    button.setAttribute('aria-pressed', String(game.target === i - 1));
-  });
   if (!event) return;
   updateWordCard();
-  if (event === 'retry') feedback('Try that letter again');
+  if (event === 'retry') feedback('Try again!');
   if (event === 'letter') {
     sound.play('star');
-    const collected = $('word-letters').children[game.letterIndex - 1];
+    const collected = $('word-letters').children[game.answerIndex - 1];
     animate(collected, [{ scale: 1.35 }, { scale: 1 }], 360);
   }
-  if (event === 'word') {
-    flash?.cancel();
-    $('feedback').textContent = '';
-    const finished = game.completed.length === wordsPerFlight;
-    const words = finished ? game.completed : game.completed.slice(-1);
-    $('word-results').replaceChildren(...words.map(([word, picture]) => {
-      const badge = document.createElement('span');
-      badge.textContent = picture + ' ' + word;
-      return badge;
-    }));
-    sound.play(finished ? 'best' : 'milestone');
-    showState('word');
+  if (event === 'solved') {
+    feedback(game.lesson.success);
+    sound.play('milestone');
   }
 }
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#66cfff">
-  <meta name="description" content="Fly through the clouds, match letters, and build simple words with your little dragon.">
+  <meta name="description" content="Fly through the clouds and practice words, counting, math, and patterns with your little dragon.">
   <title>Dragon Dodge</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/titan-one.woff2" as="font" type="font/woff2" crossorigin>
@@ -54,10 +54,8 @@
       <button class="circle" id="next-dragon" aria-label="Next dragon"><svg><use href="#next"/></svg></button>
     </div>
     <div class="start">
-      <button class="primary" id="start"><svg><use href="#play"/></svg>Word Flight</button>
+      <button class="primary" id="start"><svg><use href="#play"/></svg>Learning Flight</button>
       <button class="pill" id="endless">Endless Flight</button>
-      <div class="hint keys"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer</div>
-      <div class="hint touch">Tap left or right to steer</div>
     </div>
   </main>
   <div id="bar">
@@ -79,24 +77,23 @@
     <button class="circle left" aria-label="Steer left"><svg><use href="#next"/></svg></button>
     <button class="circle" aria-label="Steer right"><svg><use href="#next"/></svg></button>
   </div>
-  <section id="word-card" aria-label="Word to build" hidden>
+  <section id="word-card" aria-label="Learning activity" hidden>
     <span id="word-picture" aria-hidden="true"></span>
     <div>
       <div id="word-letters" aria-hidden="true"></div>
       <div id="word-instruction" aria-live="polite"></div>
+      <div id="word-clue" aria-live="polite"></div>
     </div>
     <span id="word-count"></span>
+    <span class="visually-hidden" id="lane-options" aria-live="polite"></span>
   </section>
-  <div id="tile-choices" role="group" aria-label="Choose a letter" hidden>
-    <button></button><button></button><button></button>
-  </div>
   <div id="feedback" role="status"></div>
   <dialog id="panel" aria-labelledby="heading">
     <h2 id="heading"></h2>
     <div id="rules" hidden>
       <p class="keys">Press ← and → or A and D to steer.</p>
-      <p class="touch">Tap the left or right side to steer.</p>
-      <p>In Word Flight, follow the highlighted letter to spell the picture word.</p>
+      <p class="touch">Tap an answer tile in Learning Flight. Tap left or right in Endless Flight.</p>
+      <p>In Learning Flight, fly toward the answer to keep going.</p>
       <p>In Endless Flight, fly between the towers. Each bump costs a heart.</p>
       <p>Catch gold stars and see how far you can fly!</p>
     </div>
@@ -106,7 +103,6 @@
       <span><svg><use href="#star"/></svg><b id="final-stars"></b></span></div>
       <p id="final-best"></p>
     </div>
-    <div id="word-results" hidden></div>
     <button class="primary" id="action"></button>
     <button class="secondary" id="home">Back to menu</button>
   </dialog>

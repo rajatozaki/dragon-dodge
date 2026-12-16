@@ -2,11 +2,11 @@
 
 [Play Dragon Dodge](https://dragon-dodge-game.vercel.app/)
 
-**Word Flight** is an early reading game. Match the highlighted letter, then collect the other letters in order to spell the word shown by the picture. A round covers three words. Missed letters come back for another try.
+**Learning Flight** rotates through spelling, counting, addition, subtraction, and patterns. Each activity appears once before the set starts over, and missed answers come back for another try.
 
 **Endless Flight** is a faster challenge. Dodge the castle towers, collect stars, and try to beat your best distance. You start with three hearts.
 
-Use the arrow keys, A and D, or the on-screen controls to steer. In Word Flight, you can also tap the letter you want to fly toward.
+Use the arrow keys, A and D, or the on-screen controls to steer. In Learning Flight, tap an answer tile in the flight path to steer toward it.
 
 ## Run locally
 

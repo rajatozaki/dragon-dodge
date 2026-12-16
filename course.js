@@ -42,7 +42,7 @@ export function createCourse(scene,sky) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#47347e';
-    ctx.fillText(letter, 128, 110);
+    ctx.fillText(letter, 128, 110, 183);
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.SRGBColorSpace;
     letterTextures.set(letter, texture);
@@ -105,7 +105,7 @@ export function createCourse(scene,sky) {
         tile.material.needsUpdate = true;
       }
       tile.position.set(w * (i - 1), height + 0.95 * scale, -depth - letters.z * spacing);
-      tile.scale.setScalar(w * 0.76);
+      tile.scale.setScalar(w * 0.83);
     });
 
     for(let i=0;i<dots.count;i++){
@@ -145,5 +145,19 @@ export function createCourse(scene,sky) {
       size:width*.147
     };
   }
-  return {update,pose};
+  const projected = new T.Vector3();
+  function pickLetterLane(camera, clientX, width) {
+    let nearest = null, distance = Infinity;
+    letterTiles.forEach((tile, i) => {
+      if (!track.visible || !tile.visible) return;
+      tile.getWorldPosition(projected).project(camera);
+      const gap = Math.abs(clientX - (projected.x + 1) * width / 2);
+      if (gap < distance) {
+        nearest = i - 1;
+        distance = gap;
+      }
+    });
+    return nearest;
+  }
+  return {update,pose,pickLetterLane};
 }
