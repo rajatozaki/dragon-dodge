@@ -1,57 +1,13 @@
-# Dragon's Dodge: An Endless Flight
+# Dragon Dodge
 
-**Dragon's Dodge** is a 3D endless-runner browser game built using Three.js. You pilot a flying dragon and navigate through a city filled with randomly generated buildings. The challenge is simple: survive as long as you can without crashing.
+[Play Dragon Dodge](https://dragon-dodge-game.vercel.app/)
 
-Live demo: [https://dragon-dodge.vercel.app/](https://dragon-dodge.vercel.app/)
+**Word Flight** is an early reading game. Match the highlighted letter, then collect the other letters in order to spell the word shown by the picture. A round covers three words. Missed letters come back for another try.
 
-## How to Play
+**Endless Flight** is a faster challenge. Dodge the castle towers, collect stars, and try to beat your best distance. You start with three hearts.
 
-- Use `A` / `D` or `←` / `→` keys to steer left and right
-- Avoid colliding with buildings
-- The game ends when you crash
-- Press **Start Game** to begin, and **Fly Again** to restart
+Use the arrow keys, A and D, or the on-screen controls to steer. In Word Flight, you can also tap the letter you want to fly toward.
 
-## Features
+## Run locally
 
-- Smooth 3D gameplay using Three.js
-- Snake-like animated dragon with body segments
-- Dynamic camera tracking and environmental fog
-- Procedural building placement to simulate an endless city
-- Frosted-glass style UI for start and game over screens
-- Live score tracking
-- Responsive full-screen canvas
-
-## Tech Stack
-
-- HTML5
-- CSS3
-- JavaScript (ES6 Modules)
-- Three.js (via CDN)
-
-## Folder Structure
-
-```
-.
-├── index.html      # Entry point with canvas and UI
-├── main.js         # Game logic, rendering, controls
-└── style.css       # Layout, typography, UI styling
-```
-
-## Run Locally
-
-No setup required. Just clone the repo and open `index.html` in any modern browser.
-
-```bash
-git clone https://github.com/your-username/dragons-dodge.git
-cd dragons-dodge
-```
-
-Then open `index.html` in your browser.
-
-## Credits
-
-Built using [Three.js](https://threejs.org/) as a lightweight demo of basic 3D game mechanics in the browser.
-
----
-
-Feel free to fork or build on top of it.
+Serve the project folder with any static web server. For example, run `python3 -m http.server 8000` and open `http://localhost:8000`. Three.js and fonts are included in the project, so there is no package installation or build step.

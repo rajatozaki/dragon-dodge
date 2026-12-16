@@ -21,6 +21,39 @@ export function createCourse(scene,sky) {
     star:copy(star), towers:[copy(roofs[Math.floor(i/3)%3]),copy(roofs[(Math.floor(i/3)+1)%3])]
   }));
 
+  const letterTextures = new Map();
+  function letterTexture(letter) {
+    if (letterTextures.has(letter)) return letterTextures.get(letter);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#a45ad5';
+    ctx.beginPath();
+    ctx.roundRect(9, 17, 238, 232, 44);
+    ctx.fill();
+    ctx.fillStyle = '#fff9de';
+    ctx.beginPath();
+    ctx.roundRect(9, 4, 238, 227, 44);
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#c38ae9';
+    ctx.stroke();
+    ctx.font = '700 166px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#47347e';
+    ctx.fillText(letter, 128, 110);
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    letterTextures.set(letter, texture);
+    return texture;
+  }
+  const letterTiles = Array.from({ length: 3 }, () => {
+    const tile = new T.Sprite(new T.SpriteMaterial({ fog: false }));
+    track.add(tile);
+    return tile;
+  });
+
   const islands=Array.from({length:6},(_,i)=>copy(i%2?sky.right:sky.left));
   const clouds=Array.from({length:48},()=>copy(sky.clouds));
   const dots = new T.InstancedMesh(new T.SphereGeometry(1,8,5),
@@ -40,6 +73,11 @@ export function createCourse(scene,sky) {
     for(let i=0;i<rows.length;i++){
       const {star,towers}=rows[i];
       const row=game.rows[i];
+      if (!row || row.tiles) {
+        star.visible = false;
+        towers.forEach(tower => tower.visible = false);
+        continue;
+      }
       const z=-depth-row.z*spacing;
       const visible = z<-2 && row.z<78;
       star.visible=visible && row.star!==null && !row.passed;
@@ -57,6 +95,19 @@ export function createCourse(scene,sky) {
         }
       });
     }
+    const letters = game.rows[0];
+    letterTiles.forEach((tile, i) => {
+      tile.visible = Boolean(letters?.tiles);
+      if (!tile.visible) return;
+      const map = letterTexture(letters.tiles[i]);
+      if (tile.material.map !== map) {
+        tile.material.map = map;
+        tile.material.needsUpdate = true;
+      }
+      tile.position.set(w * (i - 1), height + 0.95 * scale, -depth - letters.z * spacing);
+      tile.scale.setScalar(w * 0.76);
+    });
+
     for(let i=0;i<dots.count;i++){
       const x=(i%4-1.5)*w;
       const z=(Math.floor(i/4)*2.6-distance%2.6)*spacing;

@@ -1,3 +1,4 @@
+import {createWordFlight, wordsPerFlight} from './word-flight.js';
 import {createFlight} from "./flight.js";
 import {createCourse} from "./course.js";
 import * as T from 'three';
@@ -65,6 +66,27 @@ const course=createCourse(scene,sky);
 let state='menu', game=createFlight(), time=0, progress=0;
 let bump=0, change=0, held='', repeat=0, last=0, flash;
 const panel=$('panel');
+let wordMode = false;
+const wordButtons = [...$('tile-choices').children];
+
+function updateWordCard() {
+  const {word, picture, letterIndex, completed, rows} = game;
+  $('word-picture').textContent = picture;
+  $('word-count').textContent = Math.min(wordsPerFlight, completed.length + 1) + ' / ' + wordsPerFlight;
+  $('word-letters').replaceChildren(...[...word].map((letter, i) => {
+    const slot = document.createElement('span');
+    slot.textContent = letter;
+    slot.className = i < letterIndex ? 'collected' : i === letterIndex ? 'current' : '';
+    return slot;
+  }));
+  $('word-instruction').textContent = letterIndex < word.length
+    ? 'Find ' + word[letterIndex]
+    : 'You spelled ' + word + '!';
+  const tiles = rows[0]?.tiles;
+  $('tile-choices').hidden = !tiles || state !== 'run';
+  if (tiles) wordButtons.forEach((button, i) => { button.textContent = tiles[i]; });
+}
+
 const directions={ArrowLeft:-1,ArrowRight:1,KeyA:-1,KeyD:1};
 const colors=['Green','Blue','Pink','Purple'];
 const animate=(el,frames,duration)=>{
@@ -107,16 +129,22 @@ function showState(next){
   document.body.dataset.state=state;
   const title=next==='menu'||next==='rules';
   $('menu').hidden=$('record').hidden=$('help').hidden=!title;
-  $('stats').hidden=$('lives').hidden=$('pause-btn').hidden=title;
-  $('steer').hidden=next!=='run';
+  $('stats').hidden=$('lives').hidden=title || wordMode;
+  $('pause-btn').hidden=title;
+  $('steer').hidden=next!=='run' || wordMode;
+  $('word-card').hidden=!wordMode || next!=='run';
+  $('tile-choices').hidden=true;
+  if (wordMode && next==='run') updateWordCard();
   held='';
   if(panel.open) panel.close();
   if(next==='menu'||next==='run') return;
   $('rules').hidden=next!=='rules';
   $('results').hidden=next!=='over';
   $('home').hidden=next==='rules';
-  $('heading').textContent={rules:'How to play',paused:'Paused',over:'Nice flying!'}[next];
-  $('action').textContent={rules:'Got it!',paused:'Resume',over:'Fly again'}[next];
+  $('word-results').hidden=next!=='word';
+  const lessonDone = wordMode && game.completed.length === wordsPerFlight;
+  $('heading').textContent={rules:'How to play',paused:'Paused',over:'Nice flying!',word:lessonDone?'Great reading!':'You spelled it!'}[next];
+  $('action').textContent={rules:'Got it!',paused:'Resume',over:'Fly again',word:lessonDone?'Play again':'Next word'}[next];
   panel.showModal();
   $('action').focus({preventScroll:true});
 }
@@ -124,18 +152,20 @@ function updateLives(){
   $('lives').setAttribute('aria-label',game.lives+' hearts');
   [...$('lives').children].forEach((el,i)=>el.classList.toggle('lost',i>=game.lives));
 }
-function start(){
-  game=createFlight();
+function start(learn = true){
+  wordMode=learn;
+  game=learn ? createWordFlight() : createFlight();
   progress=motion.matches?1:0;
   change=bump=0;
   $('stars').textContent='0';
   $('distance').textContent='0 m';
-  updateLives();
+  if (!learn) updateLives();
   showState('run');
   sound.play('start');
   document.activeElement.blur();
 }
 function menu(){
+  wordMode=false;
   progress=change=bump=0;
   game=createFlight();
   flash?.cancel();
@@ -190,10 +220,24 @@ $('sound').onclick=()=>{
 };
 $('prev').onclick=()=>choose(-1);
 $('next-dragon').onclick=()=>choose(1);
-$('start').onclick=start;
+$('start').onclick=()=>start(true);
+$('endless').onclick=()=>start(false);
+wordButtons.forEach((button, i) => {
+  button.onclick = () => {
+    if (state === 'run' && wordMode) game.selectLane(i - 1);
+  };
+});
 $('help').onclick=()=>{ sound.play('tap');showState('rules'); };
 $('pause-btn').onclick=togglePause;
-$('action').onclick=()=>state==='rules'?menu():state==='paused'?togglePause():start();
+$('action').onclick=()=>{
+  if (state==='rules') menu();
+  else if (state==='paused') togglePause();
+  else if (state==='word' && game.completed.length < wordsPerFlight) {
+    game.nextWord();
+    showState('run');
+    sound.play('start');
+  } else start(wordMode);
+};
 $('home').onclick=menu;
 panel.oncancel=e=>{
   e.preventDefault();
@@ -203,7 +247,7 @@ panel.oncancel=e=>{
 
 function steer(dir){
   game.steer(dir);
-  animate($('steer').children[dir>0?1:0],[{scale:.88},{scale:1}],170);
+  if (!wordMode) animate($('steer').children[dir>0?1:0],[{scale:.88},{scale:1}],170);
 }
 for(const [i,button] of [...$('steer').children].entries()){
   button.onpointerdown=event=>{if(event.button===0)steer(i?1:-1);};
@@ -236,6 +280,10 @@ function advance(dt){
   if(held && (repeat-=dt)<=0){
     steer(directions[held]);repeat=.3;
   }
+  if (wordMode) {
+    advanceWordFlight(dt);
+    return;
+  }
   const events=game.step(dt);
   const distance=Math.floor(game.distance)+' m';
   if($('distance').textContent!==distance)$('distance').textContent=distance;
@@ -255,6 +303,34 @@ function advance(dt){
     if(game.lives)sound.play(event);
   }
 }
+function advanceWordFlight(dt) {
+  const event = game.step(dt);
+  wordButtons.forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(game.target === i - 1));
+  });
+  if (!event) return;
+  updateWordCard();
+  if (event === 'retry') feedback('Try that letter again');
+  if (event === 'letter') {
+    sound.play('star');
+    const collected = $('word-letters').children[game.letterIndex - 1];
+    animate(collected, [{ scale: 1.35 }, { scale: 1 }], 360);
+  }
+  if (event === 'word') {
+    flash?.cancel();
+    $('feedback').textContent = '';
+    const finished = game.completed.length === wordsPerFlight;
+    const words = finished ? game.completed : game.completed.slice(-1);
+    $('word-results').replaceChildren(...words.map(([word, picture]) => {
+      const badge = document.createElement('span');
+      badge.textContent = picture + ' ' + word;
+      return badge;
+    }));
+    sound.play(finished ? 'best' : 'milestone');
+    showState('word');
+  }
+}
+
 function tick(ms){
   const dt=Math.max(0,Math.min((ms-last)/1000,.05));
   last=ms;
